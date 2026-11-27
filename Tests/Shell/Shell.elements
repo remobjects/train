@@ -1,0 +1,14 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build" ToolsVersion="4.0">
+  <PropertyGroup>
+    <ProjectGuid>{890C3C33-F152-471F-8C5A-C9E91BBD0456}</ProjectGuid>
+    <Name>ShellArgumentTests</Name>
+    <AssemblyName>ShellArgumentTests</AssemblyName>
+    <RootNamespace>ShellArgumentTests</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <Mode>Echoes</Mode>
+    <TargetFramework>.NETCore10.0</TargetFramework>
+    <OutputPath>Bin</OutputPath>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="Program.pas" /></ItemGroup>
+  <Import Project="$(MSBuildExtensionsPath)/RemObjects Software/Elements/RemObjects.Elements.Echoes.targets" />
+</Project>

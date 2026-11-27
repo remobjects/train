@@ -18,6 +18,25 @@ type
         raise new Exception(aMessage);
     end;
 
+    class method VerifyXmlLogger(aTrain, aFolder: String);
+    begin
+      var lAssembly := System.Reflection.Assembly.LoadFrom(Path.Combine(Path.GetDirectoryName(aTrain), 'RemObjects.Train.dll'));
+      var lType := lAssembly.GetType('RemObjects.Train.XmlLogger');
+      var lPath := Path.Combine(aFolder, 'Unbalanced.xml');
+      using lLogger := Activator.CreateInstance(lType, [lPath, nil, nil]) as IDisposable do begin
+        lType.GetMethod('Enter').Invoke(lLogger, [true, 'script', nil]);
+        lType.GetMethod('LogMessage').Invoke(lLogger, ['retained build output']);
+        lType.GetMethod('Exit').Invoke(lLogger, [true, 'script', Enum.ToObject(lAssembly.GetType('RemObjects.Train.FailMode'), 0), nil]);
+        // Reproduce an extra final exit, which previously discarded the document cursor.
+        lType.GetMethod('Exit').Invoke(lLogger, [true, 'script', Enum.ToObject(lAssembly.GetType('RemObjects.Train.FailMode'), 0), nil]);
+        lType.GetMethod('Write').Invoke(lLogger, []);
+        var lLog := XDocument.Load(lPath);
+        Check(lLog.Descendants('message').Any(e -> e.Value = 'retained build output'), 'XML logger lost build output');
+        Check(lLog.Descendants('error').Any(e -> e.Value.Contains('Unbalanced logger exit')), 'Unmatched exit was not diagnosed');
+      end;
+      Console.WriteLine('PASS: unmatched final logger exit retains the XML document and diagnostics.');
+    end;
+
   public
 
     class method Main(aArguments: array of String): Int32;
@@ -27,6 +46,7 @@ type
         var lFolder := Path.Combine(Path.GetTempPath, 'train-milestones-'+Guid.NewGuid.ToString('N'));
         Directory.CreateDirectory(lFolder);
         try
+          VerifyXmlLogger(aArguments[0], lFolder);
           var lScript := Path.Combine(lFolder, 'Milestones.train');
           var lXml := Path.Combine(lFolder, 'Milestones.xml');
           File.WriteAllText(lScript, 'ci.milestone("  Downloading prerequisites  "); ci.milestone(""); ci.milestone("   "); ci.milestone(null); ci.milestone("Creating setups");');

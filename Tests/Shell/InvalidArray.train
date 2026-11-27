@@ -1,0 +1,1 @@
+shell.exec(expand("$(ShellTestHost)"), ["valid", null]);

@@ -1,0 +1,20 @@
+var host = expand("$(ShellTestHost)");
+var probe = expand("$(ShellTestProbe)");
+var workdir = expand("$(ShellTestWorkdir)");
+if (file.exists(path.combine(workdir, "sync.txt"))) file.remove(path.combine(workdir, "sync.txt"));
+if (file.exists(path.combine(workdir, "async.txt"))) file.remove(path.combine(workdir, "async.txt"));
+var opts = { capture: true, workdir: workdir, environment: { TRAIN_SHELL_TEST: "environment value", TRAIN_SHELL_WORKDIR: workdir } };
+function args(mode) {
+  return [probe, "--verify", mode, "", "two words", 'a"b', "trailing\\", "path with slash\\", "one'two", "semi;colon", "$(ShellTestExpanded)"];
+}
+var output = shell.exec(host, args("sync"), opts);
+if (output.indexOf("arguments ok") < 0) error("Argument-array output missing");
+var legacy = shell.exec(host, '"' + probe + '" --legacy "two words"', { capture: true });
+if (legacy.indexOf("legacy ok") < 0) error("Legacy string arguments changed");
+var task = shell.execAsync(host, args("async"), { workdir: workdir, environment: { TRAIN_SHELL_TEST: "environment value", TRAIN_SHELL_WORKDIR: workdir } });
+waitFor([task], 30000);
+if (!file.exists(path.combine(workdir, "sync.txt")) || !file.exists(path.combine(workdir, "async.txt"))) error("Shell child did not complete");
+if (typeof windows === "undefined") {
+  var bash = shell.exec("/bin/bash", ["-c", 'printf "%s" "$VALUE"'], { capture: true, environment: { VALUE: "two words" } });
+  if (bash.trim() !== "two words") error("Shell command argument changed");
+}

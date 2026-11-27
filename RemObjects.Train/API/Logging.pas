@@ -142,6 +142,7 @@ type
     method AppendCommandOutput(s, aStream: String);
   assembly
     method FindFailNodes(var aWork: XElement; aInput: sequence of XElement);
+    fDocument := new XDocument;
     fXmlData: System.Xml.Linq.XElement;
     class method Filter(s: String): String;
   public
@@ -218,7 +219,7 @@ begin
   inherited;
 
   if not String.IsNullOrEmpty(fTargetXML) then
-    fXmlData.Document.Save(fTargetXML);
+    fDocument.Save(fTargetXML);
   if not String.IsNullOrEmpty(fTargetHTML) then begin
 
     {var myXslTrans := new XslCompiledTransform();
@@ -237,7 +238,7 @@ begin
     end;
     lOutput.Save(fTargetHTML);}
 
-    using lReader := fXmlData.CreateReader() do begin
+    using lReader := fDocument.CreateReader() do begin
       using lXPathDoc := new XPathDocument(lReader) do begin
         {$HIDE W28}
         // XslTransform may be deprecated, but it works. XslCompiledTransform as used above generates bad HTML.DO NOT UPDATE
@@ -318,6 +319,11 @@ end;
 method BaseXmlLogger.&Exit(aImportant: Boolean := false; aScript: String; aFailMode: FailMode; aResult: Object);
 begin
   if not aImportant and not LoggerSettings.ShowDebug then exit;
+  // An unmatched exit must not move the cursor above the log root.
+  if not assigned(fXmlData.Parent) then begin
+    LogError('Unbalanced logger exit: '+aScript);
+    exit;
+  end;
   if aFailMode <> FailMode.Unknown then
   fXmlData.Add(new XAttribute('result', case aFailMode of
     FailMode.No: '1';
@@ -445,9 +451,8 @@ end;
 
 constructor BaseXmlLogger;
 begin
-  var lDoc := new XDocument();
   fXmlData := new XElement('log');
-  lDoc.Add(fXmlData);
+  fDocument.Add(fXmlData);
 end;
 
 method BaseXmlLogger.Dispose;
@@ -467,7 +472,7 @@ end;
 method BaseXmlLogger.&Write;
 begin
   var lFailElement: XElement := nil;
-  FindFailNodes(var lFailElement, fXmlData:Document:Root:Elements);
+  FindFailNodes(var lFailElement, fDocument.Root.Elements);
 end;
 
 constructor MultiLogger;

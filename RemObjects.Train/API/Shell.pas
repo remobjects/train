@@ -23,6 +23,7 @@ type
   Shell = public class
   private
     fEngine: IApiRegistrationServices;
+    method ProcessArguments(ec: ExecutionContext; args: array of Object): String;
 
   public
     class method ExecuteProcess(aCommand, aArgs, AWD: String; aComSpec: Boolean;
@@ -39,11 +40,35 @@ type
 
 implementation
 
+method Shell.ProcessArguments(ec: ExecutionContext; args: array of Object): String;
+begin
+  if (length(args) > 1) and (args[1] is EcmaScriptArrayObject) then begin
+    var lArray := EcmaScriptArrayObject(args[1]);
+    var lArguments := new RemObjects.Elements.RTL.List<String>;
+    for i: Integer := 0 to lArray.Length - 1 do begin
+      var lValue := lArray.Get(ec, 0, i.ToString());
+      if not (lValue is String) then
+        raise new ArgumentException('shell.exec argument arrays must contain only strings (index '+i.ToString()+').');
+      lArguments.Add(fEngine.Expand(ec, String(lValue)));
+    end;
+    // Mono's Unix process parser also treats single quotes and backslashes as
+    // syntax, so quote every argument for that parser. Core uses RTL2 quoting.
+    if assigned(System.Type.GetType('Mono.Runtime')) and not MUtilities.Windows then begin
+      var lQuoted := new System.Collections.Generic.List<String>;
+      for each lArgument in lArguments do
+        lQuoted.Add('"'+lArgument.Replace('\', '\\').Replace('"', '\"')+'"');
+      exit System.String.Join(' ', lQuoted.ToArray());
+    end;
+    exit RemObjects.Elements.RTL.Process.JoinAndQuoteArgumentsForCommandLine(lArguments);
+  end;
+  exit fEngine.Expand(ec, Utilities.GetArgAsString(args, 1, ec));
+end;
+
 method Shell.Exec(ec: RemObjects.Script.EcmaScript.ExecutionContext; aSelf: Object; args: array of Object): Object;
 begin
   var lCMD := fEngine.ResolveWithBase(ec, Utilities.GetArgAsString(args, 0, ec), true);
   var lFail := true;
-  var lArg := fEngine.Expand(ec, Utilities.GetArgAsString(args, 1, ec));
+  var lArg := ProcessArguments(ec, args);
   var lOpt := Utilities.GetArgAsEcmaScriptObject(args, 2, ec);
   var lEnv := new List<KeyValuePair<String, String>>;
   var lTimeout: nullable TimeSpan := nil;
@@ -150,7 +175,7 @@ end;
 method Shell.ExecAsync(ec: RemObjects.Script.EcmaScript.ExecutionContext; aSelf: Object; args: array of Object): Object;
 begin
   var lCMD := fEngine.ResolveWithBase(ec, Utilities.GetArgAsString(args, 0, ec), true);
-  var lArg := fEngine.Expand(ec, Utilities.GetArgAsString(args, 1, ec));
+  var lArg := ProcessArguments(ec, args);
   var lFail := true;
   var lOpt := Utilities.GetArgAsEcmaScriptObject(args, 2, ec);
   var lEnv := new List<KeyValuePair<String, String>>;

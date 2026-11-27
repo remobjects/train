@@ -44,8 +44,16 @@ Runs an external program and waits for it to complete.
 
 **Parameters:**
 - `path` - Path to the executable (see PATH Resolution below)
-- `args` - Command-line arguments as a string
+- `args` - Command-line arguments as a string, or an array of strings. Array entries are passed as separate arguments, including empty strings; Train expands variables in each entry. Existing string arguments retain their original behavior.
 - `options` - Optional configuration object
+
+For example, pass a shell command as one argument without nested command-line quoting:
+
+```javascript
+shell.exec("/bin/bash", ["-c", 'printf "%s\\n" "$VALUE"'], { environment: { VALUE: "two words" } });
+```
+
+The array form also works with `shell.execAsync`. Array elements must be strings.
 
 **Options:**
 - `workdir` - Working directory for this command only. This sets the current directory for the launched process, not for your script. If not specified, the process inherits the script's current directory (set via `shell.cd()` or the directory where Train started).
